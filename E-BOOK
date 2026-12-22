@@ -1,1 +1,423 @@
-https://vipulebook.netlify.app/
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Book Reader</title>
+  <style>
+    :root {
+      --bg: #f8f7f4;
+      --surface: #ffffff;
+      --text: #1f2328;
+      --muted: #57606a;
+      --border: #e1e4e8;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --font-sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --font-serif: Georgia, Cambria, "Times New Roman", Times, serif;
+      --reader-font: var(--font-serif);
+      --reader-size: 1.125rem;
+      --reader-lh: 1.8;
+    }
+
+    [data-theme="sepia"] {
+      --bg: #f4ecd8;
+      --surface: #fbf6e9;
+      --text: #3b2f2f;
+      --muted: #6e5a4f;
+      --border: #e2d5b8;
+      --accent: #8b4513;
+      --accent-soft: #efe3c8;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0f1115;
+      --surface: #161920;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --border: #262c36;
+      --accent: #60a5fa;
+      --accent-soft: #172554;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      width: 0%;
+      background: var(--accent);
+      z-index: 50;
+      transition: width 0.1s linear;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .book-title {
+      font-weight: 600;
+      font-size: 0.95rem;
+      margin: 0;
+    }
+
+    button, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 270px 1fr;
+      min-height: calc(100vh - 57px);
+    }
+
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      position: sticky;
+      top: 57px;
+      height: calc(100vh - 57px);
+      overflow-y: auto;
+    }
+
+    .sidebar.collapsed {
+      display: none;
+    }
+
+    .sidebar h2 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin: 0 0 12px;
+    }
+
+    .toc-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 4px;
+    }
+
+    .toc-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 9px 10px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+    }
+
+    .toc-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border-color: var(--border);
+      font-weight: 600;
+    }
+
+    .reader-wrap {
+      padding: 36px 20px 80px;
+    }
+
+    .reader {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 44px 48px;
+      font-family: var(--reader-font);
+      font-size: var(--reader-size);
+      line-height: var(--reader-lh);
+    }
+
+    .chapter-meta {
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .reader h1 {
+      margin: 0 0 24px;
+      font-size: 2rem;
+      line-height: 1.25;
+    }
+
+    .reader p {
+      margin: 0 0 1.25em;
+    }
+
+    .chapter-nav {
+      max-width: 720px;
+      margin: 20px auto 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 860px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar {
+        position: static;
+        height: auto;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .reader { padding: 28px 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <button id="toggleTocBtn" type="button">Chapters</button>
+      <p class="book-title" id="bookTitle">Untitled E-Book</p>
+    </div>
+    <div class="topbar-right">
+      <select id="themeSelect" aria-label="Theme">
+        <option value="light">Light</option>
+        <option value="sepia">Sepia</option>
+        <option value="dark">Dark</option>
+      </select>
+      <select id="fontSelect" aria-label="Font family">
+        <option value="serif">Serif</option>
+        <option value="sans">Sans</option>
+      </select>
+      <button id="fontDecBtn" type="button" title="Smaller text">A-</button>
+      <button id="fontIncBtn" type="button" title="Larger text">A+</button>
+      <button id="bookmarkBtn" type="button">Bookmark</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <h2>Table of Contents</h2>
+      <ul class="toc-list" id="tocList"></ul>
+    </aside>
+
+    <main class="reader-wrap">
+      <article class="reader" id="reader"></article>
+      <nav class="chapter-nav">
+        <button id="prevBtn" type="button">Previous Chapter</button>
+        <span id="statusText" style="align-self:center;color:var(--muted);font-size:0.9rem;"></span>
+        <button id="nextBtn" type="button" class="primary">Next Chapter</button>
+      </nav>
+    </main>
+  </div>
+
+  <script>
+    const BOOK = {
+      title: "The Quiet Craft",
+      author: "Sample Author",
+      chapters: [
+        {
+          id: "ch-1",
+          title: "1. Starting From Blank",
+          paragraphs: [
+            "Every digital book begins as an empty file and an assumption about how someone will read it. Unlike print, a browser gives the reader authority over margins, contrast, and pace.",
+            "Good reading interfaces stay out of the way. Controls belong on the edges, typography carries the hierarchy, and progress should survive a closed tab."
+          ]
+        },
+        {
+          id: "ch-2",
+          title: "2. Rhythm and Measure",
+          paragraphs: [
+            "Line length determines fatigue. When lines stretch past roughly seventy characters, the eye loses its place on the return sweep.",
+            "Pairing a comfortable measure with generous line-height turns dense explanations into something you can finish in one sitting."
+          ]
+        },
+        {
+          id: "ch-3",
+          title: "3. Shipping and Iteration",
+          paragraphs: [
+            "A static single-file reader is easy to host on Netlify, GitHub Pages, or any CDN. Once the core layout works, you can swap in real chapters or load JSON dynamically.",
+            "Save bookmarks and chapter indices in localStorage so returning readers land right where they left off."
+          ]
+        }
+      ]
+    };
+
+    const STORAGE_KEY = "ebook_reader_state_v1";
+    const defaultState = {
+      chapterIndex: 0,
+      theme: "light",
+      font: "serif",
+      fontSizeRem: 1.125,
+      bookmarks: []
+    };
+
+    const state = { ...defaultState, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") };
+
+    const els = {
+      bookTitle: document.getElementById("bookTitle"),
+      tocList: document.getElementById("tocList"),
+      reader: document.getElementById("reader"),
+      prevBtn: document.getElementById("prevBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      statusText: document.getElementById("statusText"),
+      themeSelect: document.getElementById("themeSelect"),
+      fontSelect: document.getElementById("fontSelect"),
+      fontDecBtn: document.getElementById("fontDecBtn"),
+      fontIncBtn: document.getElementById("fontIncBtn"),
+      bookmarkBtn: document.getElementById("bookmarkBtn"),
+      toggleTocBtn: document.getElementById("toggleTocBtn"),
+      sidebar: document.getElementById("sidebar"),
+      progressBar: document.getElementById("progressBar")
+    };
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function applyPreferences() {
+      document.documentElement.setAttribute("data-theme", state.theme);
+      document.documentElement.style.setProperty(
+        "--reader-font",
+        state.font === "sans" ? "var(--font-sans)" : "var(--font-serif)"
+      );
+      document.documentElement.style.setProperty("--reader-size", `${state.fontSizeRem}rem`);
+      els.themeSelect.value = state.theme;
+      els.fontSelect.value = state.font;
+    }
+
+    function renderTOC() {
+      els.tocList.innerHTML = "";
+      BOOK.chapters.forEach((ch, idx) => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `toc-btn ${idx === state.chapterIndex ? "active" : ""}`;
+        const marked = state.bookmarks.includes(idx) ? " ★" : "";
+        btn.textContent = ch.title + marked;
+        btn.addEventListener("click", () => goToChapter(idx));
+        li.appendChild(btn);
+        els.tocList.appendChild(li);
+      });
+    }
+
+    function renderChapter() {
+      const ch = BOOK.chapters[state.chapterIndex];
+      els.bookTitle.textContent = `${BOOK.title} — ${BOOK.author}`;
+      els.reader.innerHTML = `
+        <div class="chapter-meta">Chapter ${state.chapterIndex + 1} of ${BOOK.chapters.length}</div>
+        <h1>${ch.title}</h1>
+        ${ch.paragraphs.map(p => `<p>${p}</p>`).join("")}
+      `;
+      els.prevBtn.disabled = state.chapterIndex === 0;
+      els.nextBtn.disabled = state.chapterIndex === BOOK.chapters.length - 1;
+      els.statusText.textContent = `${state.chapterIndex + 1} / ${BOOK.chapters.length}`;
+      els.bookmarkBtn.textContent = state.bookmarks.includes(state.chapterIndex) ? "Bookmarked ★" : "Bookmark";
+      renderTOC();
+      updateProgress();
+    }
+
+    function goToChapter(idx) {
+      state.chapterIndex = Math.max(0, Math.min(BOOK.chapters.length - 1, idx));
+      saveState();
+      renderChapter();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function updateProgress() {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = maxScroll > 0 ? (window.scrollY / maxScroll) * 100 : 100;
+      els.progressBar.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    }
+
+    els.prevBtn.addEventListener("click", () => goToChapter(state.chapterIndex - 1));
+    els.nextBtn.addEventListener("click", () => goToChapter(state.chapterIndex + 1));
+
+    els.themeSelect.addEventListener("change", (e) => {
+      state.theme = e.target.value;
+      saveState();
+      applyPreferences();
+    });
+
+    els.fontSelect.addEventListener("change", (e) => {
+      state.font = e.target.value;
+      saveState();
+      applyPreferences();
+    });
+
+    els.fontDecBtn.addEventListener("click", () => {
+      state.fontSizeRem = Math.max(0.9, +(state.fontSizeRem - 0.1).toFixed(2));
+      saveState();
+      applyPreferences();
+    });
+
+    els.fontIncBtn.addEventListener("click", () => {
+      state.fontSizeRem = Math.min(1.6, +(state.fontSizeRem + 0.1).toFixed(2));
+      saveState();
+      applyPreferences();
+    });
+
+    els.bookmarkBtn.addEventListener("click", () => {
+      const i = state.chapterIndex;
+      if (state.bookmarks.includes(i)) {
+        state.bookmarks = state.bookmarks.filter(x => x !== i);
+      } else {
+        state.bookmarks.push(i);
+      }
+      saveState();
+      renderChapter();
+    });
+
+    els.toggleTocBtn.addEventListener("click", () => {
+      els.sidebar.classList.toggle("collapsed");
+    });
+
+    window.addEventListener("scroll", updateProgress, { passive: true });
+
+    applyPreferences();
+    renderChapter();
+  </script>
+</body>
+</html>
